@@ -1,0 +1,52 @@
+---
+- name: Configure CIFS autofs mount
+  hosts: all
+  become: yes
+  tasks:
+
+    - name: Ensure autofs is installed
+      apt:
+        name: autofs
+        state: present
+        update_cache: yes
+
+    - name: Ensure autofs service is enabled and started
+      service:
+        name: autofs
+        enabled: yes
+        state: started
+
+    - name: Ensure /mnt/share directory exists
+      file:
+        path: /mnt/share
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Ensure /etc/auto.master has auto.cifs entry
+      lineinfile:
+        path: /etc/auto.master
+        line: "/- /etc/auto.cifs --timeout=60"
+        create: yes
+        state: present
+
+    - name: Ensure /etc/auto.cifs has correct mount definition
+      copy:
+        dest: /etc/auto.cifs
+        content: |
+          /mnt/share -fstype=cifs,credentials=/etc/auto.creds.svc_account,iocharset=utf8,sec=ntlmssp,vers=3.1.1,nofail,nosuid,nodev ://dc01.seancohmer.com/Users
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Ensure /etc/auto.creds.svc_account has correct content
+      copy:
+        dest: /etc/auto.creds.svc_account
+        content: |
+          username=cifs_mapper
+          password=ThisIsTheWorstPasswordOfAllTime1234567890!@
+    - name: Restart autofs to apply changes
+      service:
+        name: autofs
+        state: restarted
